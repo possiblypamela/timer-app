@@ -872,12 +872,12 @@ export default function TimerApp() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {restPresets.map((r) => (
                 <button
                   key={r.label}
                   onClick={() => startRest(r.ms)}
-                  className="py-4 rounded-xl bg-blue-50 text-blue-600 font-bold text-base hover:bg-blue-100 active:bg-blue-200 transition-colors"
+                  className="py-5 rounded-xl bg-blue-50 text-blue-600 font-bold text-lg hover:bg-blue-100 active:bg-blue-200 transition-colors"
                 >
                   {r.label}
                 </button>
