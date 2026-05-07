@@ -86,10 +86,24 @@ function vibrate(pattern: number | number[]) {
 }
 
 let audioCtx: AudioContext | null = null;
+let audioUnlocked = false;
+
 function getAudioCtx(): AudioContext {
   if (!audioCtx) audioCtx = new AudioContext();
   if (audioCtx.state === "suspended") audioCtx.resume();
   return audioCtx;
+}
+
+function unlockAudio() {
+  if (audioUnlocked) return;
+  const ctx = getAudioCtx();
+  // Play a silent buffer to unlock audio on iOS
+  const buffer = ctx.createBuffer(1, 1, 22050);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(0);
+  audioUnlocked = true;
 }
 
 function playWorkTone() {
@@ -450,6 +464,7 @@ export default function TimerApp() {
 
   // --- Stopwatch actions ---
   const swStart = () => {
+    unlockAudio();
     const now = Date.now();
     setSwRunning(true);
     setSwStartedAt(now);
@@ -480,6 +495,7 @@ export default function TimerApp() {
 
   // --- Active timer actions (interval / countdown) ---
   const startActiveTimer = () => {
+    unlockAudio();
     const now = Date.now();
     if (mode === "interval") {
       playRestTone();
@@ -533,6 +549,7 @@ export default function TimerApp() {
 
   // --- Rest timer actions ---
   const startRest = (dur: number) => {
+    unlockAudio();
     playRestTone();
     if (restIntervalRef.current) clearInterval(restIntervalRef.current);
     if (restDismissRef.current) clearTimeout(restDismissRef.current);
