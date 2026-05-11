@@ -114,11 +114,11 @@ function playWorkTone() {
     const gain = ctx.createGain();
     osc.type = "square";
     osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.15, now + i * 0.12);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.15);
+    gain.gain.setValueAtTime(0.7, now + i * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.25);
     osc.connect(gain).connect(ctx.destination);
-    osc.start(now + i * 0.12);
-    osc.stop(now + i * 0.12 + 0.15);
+    osc.start(now + i * 0.15);
+    osc.stop(now + i * 0.15 + 0.25);
   });
 }
 
@@ -130,11 +130,11 @@ function playRestTone() {
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.12, now + i * 0.25);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.5);
+    gain.gain.setValueAtTime(0.6, now + i * 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.3 + 0.6);
     osc.connect(gain).connect(ctx.destination);
-    osc.start(now + i * 0.25);
-    osc.stop(now + i * 0.25 + 0.5);
+    osc.start(now + i * 0.3);
+    osc.stop(now + i * 0.3 + 0.6);
   });
 }
 
@@ -548,21 +548,45 @@ export default function TimerApp() {
   };
 
   // --- Rest timer actions ---
+  const restSyncRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startRest = (dur: number) => {
     unlockAudio();
-    playRestTone();
     if (restIntervalRef.current) clearInterval(restIntervalRef.current);
     if (restDismissRef.current) clearTimeout(restDismissRef.current);
-    setRestDuration(dur);
-    setRestStartedAt(Date.now());
-    setRestRemaining(dur);
-    setRestDone(false);
-    saveJson(REST_KEY, { duration: dur, startedAt: Date.now() });
+    if (restSyncRef.current) clearTimeout(restSyncRef.current);
+
+    const doStart = () => {
+      playRestTone();
+      const now = Date.now();
+      setRestDuration(dur);
+      setRestStartedAt(now);
+      setRestRemaining(dur);
+      setRestDone(false);
+      saveJson(REST_KEY, { duration: dur, startedAt: now });
+    };
+
+    // Sync to next stopwatch second boundary if stopwatch is running
+    if (swRunning && swStartedAt > 0) {
+      const swElapsed = Date.now() - swStartedAt + swPausedElapsed;
+      const msUntilNextSec = 1000 - (swElapsed % 1000);
+      if (msUntilNextSec > 10 && msUntilNextSec < 990) {
+        // Show "waiting" state immediately
+        setRestDuration(dur);
+        setRestRemaining(dur);
+        setRestDone(false);
+        restSyncRef.current = setTimeout(doStart, msUntilNextSec);
+      } else {
+        doStart();
+      }
+    } else {
+      doStart();
+    }
   };
 
   const cancelRest = () => {
     if (restIntervalRef.current) clearInterval(restIntervalRef.current);
     if (restDismissRef.current) clearTimeout(restDismissRef.current);
+    if (restSyncRef.current) clearTimeout(restSyncRef.current);
     setRestDuration(0);
     setRestStartedAt(0);
     setRestRemaining(0);
@@ -870,8 +894,8 @@ export default function TimerApp() {
           </>
         )}
 
-        {/* Rest Timer */}
-        <div className="bg-white rounded-2xl shadow-sm p-5 flex flex-col gap-4">
+        {/* Rest Timer (stopwatch tab only) */}
+        {mode === "stopwatch" && <div className="bg-white rounded-2xl shadow-sm p-5 flex flex-col gap-4">
           <div className="text-sm font-semibold text-gray-400 uppercase tracking-wide">Rest Timer</div>
 
           {restDone ? (
@@ -901,7 +925,7 @@ export default function TimerApp() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );
